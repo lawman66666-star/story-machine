@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t, type Lang } from "@/lib/i18n";
+import { useNarrator, type Clip } from "@/lib/use-narrator";
 import { PosterArt } from "./PosterArt";
 
 type Props = {
   lang: Lang;
   cover: { id: string; title: string; place: string };
   pages: React.ReactNode[];
+  /** صوت كل صفحة. الصفحتان المتقابلتان لهما الصوت نفسه، فلا ينقطع عند التقليب بينهما */
+  clips: (Clip | undefined)[];
   /** يفتح الكتاب مباشرة دون غلاف مغلق */
   startOpen?: boolean;
   /** صفحة ينتقل إليها الكتاب كلما تغيّر الطلب */
@@ -24,7 +27,7 @@ const watchNarrow = (changed: () => void) => {
 };
 
 /** كتاب تُقلَّب صفحاته: صفحتان متقابلتان على الشاشة الواسعة، وصفحة واحدة على الجوال. */
-export function Book({ lang, cover, pages, startOpen = false, target, onPage }: Props) {
+export function Book({ lang, cover, pages, clips, startOpen = false, target, onPage }: Props) {
   const text = t[lang];
   const narrow = useSyncExternalStore(watchNarrow, () => matchMedia(NARROW).matches, () => false);
   const per = narrow ? 1 : 2;
@@ -82,6 +85,20 @@ export function Book({ lang, cover, pages, startOpen = false, target, onPage }: 
     return () => removeEventListener("keydown", onKey);
   }, [lang, next, back]);
 
+  // يبدأ الصوت مع بداية التقليب، أي مع ضغطة القارئ نفسها.
+  const [sound, setSound] = useState(false);
+  useEffect(() => setSound(readSound()), []);
+  const current = turn ? turn.to : at;
+  const soundNote = useNarrator(lang, current < 0 ? undefined : clips[current], sound);
+  function toggleSound() {
+    setSound(!sound);
+    try {
+      localStorage.setItem(SOUND, sound ? "off" : "on");
+    } catch {
+      // التخزين ممنوع: يعمل الزر دون أن نتذكر الاختيار.
+    }
+  }
+
   const front = (
     <div className={`face-cover ${cover.id}`}>
       <PosterArt id={cover.id} />
@@ -104,14 +121,18 @@ export function Book({ lang, cover, pages, startOpen = false, target, onPage }: 
 
   const low = turn ? Math.min(turn.from, turn.to) : at;
   const high = turn ? Math.max(turn.from, turn.to) : at;
-  const closed = (turn ? turn.to : at) < 0;
-  const shown = turn ? turn.to : at;
+  const closed = current < 0;
 
   return (
     <div className={`desk ${cover.id}`}>
       <header className="desk-bar">
         <Link href={`/${lang}#${startOpen ? "write" : "stories"}`} className="primary">{text.exit}</Link>
-        <p>{cover.title}</p>
+        <button className="second sound" onClick={toggleSound} aria-pressed={sound}>
+          <Speaker on={sound} />
+          {sound ? text.soundOff : text.soundOn}
+        </button>
+        <p className="sound-note" role="status">{soundNote}</p>
+        <p className="desk-title">{cover.title}</p>
       </header>
 
       <div
@@ -144,12 +165,28 @@ export function Book({ lang, cover, pages, startOpen = false, target, onPage }: 
 
       <div className={`turner ${closed ? "away" : ""}`} inert={closed}>
         <button onClick={back} aria-label={at <= 0 ? text.closeBook : text.prevPage}><Arrow /></button>
-        <progress max={pages.length} value={Math.max(0, Math.min(pages.length, shown + per))} aria-label={text.progress} />
-        <button onClick={next} disabled={shown >= last} aria-label={text.nextPage} className="forward"><Arrow /></button>
+        <progress max={pages.length} value={Math.max(0, Math.min(pages.length, current + per))} aria-label={text.progress} />
+        <button onClick={next} disabled={current >= last} aria-label={text.nextPage} className="forward"><Arrow /></button>
       </div>
     </div>
   );
 }
+
+const SOUND = "story-machine:sound";
+function readSound() {
+  try {
+    return localStorage.getItem(SOUND) === "on";
+  } catch {
+    return false;
+  }
+}
+
+const Speaker = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor" />
+    <path d={on ? "M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" : "m16 9.5 5 5m0-5-5 5"} />
+  </svg>
+);
 
 const Arrow = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>

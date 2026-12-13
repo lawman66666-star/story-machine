@@ -6,7 +6,8 @@
 | Pages and server | Next.js (Node.js) | Screens, and routes that hide the keys |
 | Story | OpenRouter, free models | Writes parts as JSON |
 | 3D scene | Three.js | Moon, story machine and five floating books on the home page |
-| Voice | Browser voice (free), or ElevenLabs with a key | Text to speech |
+| Voice, true stories | Recordings in `public/voice/`, made with Supertonic 3 by `scripts/make-voices.mjs` | Same Arabic and English voice for every visitor. Record again when a story's text changes |
+| Voice, AI stories | Browser voice in the story's language (free), or ElevenLabs with a key | Text to speech |
 | Microphone | Groq, Whisper | Speech to text |
 | Pictures | Cloudflare Workers AI, FLUX schnell | Draws a scene |
 

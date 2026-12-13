@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { useSpeech } from "@/lib/use-speech";
 import type { TrueStory } from "@/lib/true-stories";
 import { Book } from "./Book";
 import { PosterArt } from "./PosterArt";
@@ -14,7 +13,6 @@ type Other = { id: string; title: string };
 export function TrueBook({ lang, story, others }: { lang: Lang; story: TrueStory; others: Other[] }) {
   const text = t[lang];
   const [target, setTarget] = useState<{ page: number }>();
-  const { speaking, note, speak, stop } = useSpeech(lang);
 
   const pages = [
     <div className="title-page" key="title">
@@ -50,19 +48,13 @@ export function TrueBook({ lang, story, others }: { lang: Lang; story: TrueStory
       </figure>,
       <article key={c.title.en}>
         <h2>{c.title[lang]}</h2>
-        <button
-          className="listen"
-          onClick={() => (speaking === c.title.en ? stop() : speak(c.title.en, `${c.title[lang]}.\n${c.text[lang]}`))}
-        >
-          {speaking === c.title.en ? text.stopReading : text.voice.idle}
-        </button>
-        <p className="note" role="status">{note}</p>
         <div className="text">{c.text[lang].split("\n\n").map((p) => <p key={p}>{p}</p>)}</div>
       </article>,
     ]),
     <div className="title-page" key="end">
       <h2>{text.ended}</h2>
       <p className="lead">{text.trueNote}</p>
+      <p className="note">{text.voiceNote}</p>
       <a href={story.source} target="_blank" rel="noopener noreferrer" className="plain">{text.source}</a>
     </div>,
     <div className="more-page" key="more">
@@ -77,14 +69,20 @@ export function TrueBook({ lang, story, others }: { lang: Lang; story: TrueStory
     </div>,
   ];
 
+  // تسجيلات جاهزة: 0 للمقدمة، ثم تسجيل لكل فصل. صفحتا النهاية بلا صوت.
+  const clips = [0, ...story.chapters.map((_, i) => i + 1)].flatMap((n) => {
+    const clip = { src: `/voice/${lang}/${story.id}-${n}.mp3` };
+    return [clip, clip];
+  });
+
   return (
     <main>
       <Book
         lang={lang}
         cover={{ id: story.id, title: story.title[lang], place: story.place[lang] }}
         pages={pages}
+        clips={clips}
         target={target}
-        onPage={stop}
       />
     </main>
   );

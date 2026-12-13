@@ -102,7 +102,12 @@ ul, ol { list-style: none; padding: 0; }
 /* الكتاب */
 .desk { min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; gap: .9rem; padding: .75rem; overflow: hidden; background: radial-gradient(130% 60% at 50% 118%, #e8d9b5 0 62%, transparent 62.2%), var(--space); }
 .desk-bar { display: flex; align-items: center; gap: 1rem; }
-.desk-bar p { font: 400 1.4rem/1.4 var(--font-display), sans-serif; margin-inline-start: auto; }
+
+.desk-bar .desk-title { font: 400 1.4rem/1.4 var(--font-display), sans-serif; margin-inline-start: auto; }
+.sound { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.sound svg { width: 1.4rem; height: 1.4rem; }
+[dir="rtl"] .sound svg { scale: -1 1; }
+.sound-note { font-size: .9rem; line-height: 1.4; }
 .book {
   --h: min(100svh - 10.5rem, 46rem);
   position: relative; align-self: center; justify-self: center; display: grid; grid-template-columns: 1fr 1fr;
@@ -207,6 +212,9 @@ figcaption { font-size: .88rem; line-height: 1.55; color: var(--soft); }
   .book { grid-template-columns: minmax(0, 1fr); width: min(100%, 32rem); }
   .book.closed { translate: none; }
   .leaf, .open-book { width: 100%; }
+  .desk-bar { gap: .7rem; }
+  .desk-bar .desk-title { font-size: 1.1rem; text-align: end; }
+  .sound-note:not(:empty) ~ .desk-title { display: none; }
 }
 @media (max-width: 40rem) {
   .dock { gap: .25rem .8rem; padding-inline-start: .9rem; font-size: .92rem; }

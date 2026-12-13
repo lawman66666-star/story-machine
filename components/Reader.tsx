@@ -6,11 +6,8 @@ import { loadProgress, saveProgress, type Progress } from "@/lib/progress";
 import { TOTAL_PARTS, type Part } from "@/lib/stories";
 import { t, type Lang } from "@/lib/i18n";
 import type { Services } from "@/lib/server";
-import { useSpeech } from "@/lib/use-speech";
 import { Book } from "./Book";
 import { PosterArt } from "./PosterArt";
-
-type Voice = "idle" | "loading" | "playing" | "paused";
 
 async function post(lang: Lang, url: string, body: unknown) {
   let res: Response;
@@ -30,32 +27,20 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState("");
   const [mediaNote, setMediaNote] = useState("");
-  const [voice, setVoice] = useState<Voice>("idle");
   const [drawing, setDrawing] = useState(false);
   const [pictures, setPictures] = useState<Record<number, string>>({});
 
   const busy = useRef(false);
   const started = useRef(false);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const clips = useRef<Record<number, string>>({});
-  const viewRef = useRef(0);
   const [target, setTarget] = useState<{ page: number }>();
-  const { speaking, note: speechNote, speak, stop: stopSpeech } = useSpeech(lang);
 
   // صفحتان للمقدمة، ثم صفحتان لكل جزء: الرسم والنص.
   const open = useCallback((index: number) => setTarget({ page: 3 + index * 2 }), []);
 
   const onPage = useCallback((page: number) => {
-    const index = Math.max(0, Math.floor((page - 2) / 2));
-    stopSpeech();
-    if (index === viewRef.current) return;
-    viewRef.current = index;
-    audio.current?.pause();
-    audio.current = null;
-    setVoice("idle");
+    setView(Math.max(0, Math.floor((page - 2) / 2)));
     setMediaNote("");
-    setView(index);
-  }, [stopSpeech]);
+  }, []);
 
   // يطلب الجزء التالي بناء على كل ما سبق من قرارات.
   const write = useCallback(
@@ -85,54 +70,20 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
     started.current = true;
     const begin: Progress = loadProgress(lang) ?? { parts: [], picks: [] };
     const last = Math.max(0, begin.parts.length - 1);
-    viewRef.current = last;
     setProgress(begin);
     setView(last);
     if (begin.parts.length) open(last);
     else if (begin.spark) write(begin, []);
   }, [lang, write, open]);
 
-  useEffect(() => () => audio.current?.pause(), []);
-
   function restart() {
     const begin: Progress = { spark: progress?.spark, mood: progress?.mood, parts: [], picks: [] };
-    clips.current = {};
     setPictures({});
     setError("");
     saveProgress(lang, begin);
     setProgress(begin);
     setTarget({ page: 0 });
     write(begin, []);
-  }
-
-  async function toggleVoice(part: Part) {
-    if (voice === "playing") return audio.current?.pause();
-    if (voice === "paused") return void audio.current?.play();
-    setMediaNote("");
-    // دون مفتاح ElevenLabs نستخدم صوت المتصفح المجاني.
-    if (!services.voice) return speaking ? stopSpeech() : speak("part", `${part.title}.\n${part.text}`);
-    const index = view;
-    const cache = clips.current; // المقاطع الجاهزة، كي لا يُستهلك الرصيد مرتين
-    const stillHere = () => viewRef.current === index && clips.current === cache;
-    setVoice("loading");
-    try {
-      if (!cache[index]) {
-        const res = await post(lang, "/api/voice", { text: `${part.title}.\n\n${part.text}` });
-        cache[index] = URL.createObjectURL(await res.blob());
-      }
-      if (!stillHere()) return;
-      const player = new Audio(cache[index]);
-      const current = () => audio.current === player;
-      player.onplay = () => current() && setVoice("playing");
-      player.onpause = () => current() && setVoice(player.ended ? "idle" : "paused");
-      player.onended = () => current() && setVoice("idle");
-      audio.current = player;
-      await player.play();
-    } catch (e) {
-      if (!stillHere()) return;
-      setVoice("idle");
-      setMediaNote(e instanceof Error ? e.message : t[lang].failed);
-    }
   }
 
   async function draw(part: Part, index: number) {
@@ -191,10 +142,7 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
       <article key={`${i}-text`}>
         <small>{text.parts[i]}</small>
         <h2>{part.title}</h2>
-        <button className="listen" onClick={() => toggleVoice(part)} disabled={voice === "loading"}>
-          {speaking ? text.stopReading : text.voice[view === i ? voice : "idle"]}
-        </button>
-        <p className="note" role="status">{view === i ? mediaNote || speechNote : ""}</p>
+        <p className="note" role="status">{view === i ? mediaNote : ""}</p>
         <div className="text">{part.text.split(/\n\s*\n/).map((p, n) => <p key={n}>{p}</p>)}</div>
 
         {part.choices.length > 0 && (
@@ -217,9 +165,14 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
     ]),
   ];
 
+  const clips = [undefined, undefined, ...parts.flatMap((part) => {
+    const clip = { text: `${part.title}.\n${part.text}` };
+    return [clip, clip];
+  })];
+
   return (
     <main>
-      <Book lang={lang} cover={{ id: "tale", title: text.ownName, place: "" }} pages={pages} startOpen target={target} onPage={onPage} />
+      <Book lang={lang} cover={{ id: "tale", title: text.ownName, place: "" }} pages={pages} clips={clips} startOpen target={target} onPage={onPage} />
     </main>
   );
 }
