@@ -1,6 +1,6 @@
 import type { Lang } from "./i18n";
 import { callService, env, FriendlyError, requireKey } from "./server";
-import { TOTAL_PARTS, type Part } from "./stories";
+import { TOTAL_PARTS, type Mood, type Part } from "./stories";
 
 export type Step = { title: string; text: string; pick: string };
 
@@ -11,17 +11,24 @@ const SHAPE = [
   "الجزء 1، الانطلاق: عرّف البطل والمكان بسرعة، ثم أدخل حدثًا غريبًا يفتح اللغز.",
   "الجزء 2، الاكتشاف: نتيجة مباشرة لقرار القارئ، ودليل جديد يزيد اللغز عمقًا.",
   "الجزء 3، المفاجأة: كشف يغيّر فهم القارئ لما سبق.",
-  "الجزء 4، الخطر: أصعب لحظة، والوقت أو الهواء أو الثقة على وشك النفاد.",
+  "الجزء 4، الخطر: أصعب لحظة، وكل ما يهم البطل على المحك.",
   "الجزء 5، النهاية: حل كامل للغز بسبب قرارات القارئ، وخاتمة مؤثرة لا تترك سؤالًا أساسيًا بلا جواب.",
 ];
 
-function instructions(part: number, lang: Lang) {
+const MOOD: Record<Mood, string> = {
+  funny: "مضحكة وخفيفة، فيها مواقف طريفة ومفارقات",
+  adventure: "مغامرة سريعة الإيقاع",
+  mystery: "غامضة، فيها أدلة يلاحظها القارئ",
+  bedtime: "هادئة ودافئة تصلح قبل النوم، والتوتر فيها خفيف ومطمئن",
+};
+
+function instructions(part: number, lang: Lang, mood?: Mood) {
   const last = part === TOTAL_PARTS;
   const language =
     lang === "ar"
       ? "اكتب title وtext وchoices بالعربية الفصحى السهلة."
       : "Write title, text and choices in simple, vivid English only, never in Arabic.";
-  return `أنت كاتب مغامرات فضائية مشوقة. ${language}
+  return `أنت كاتب قصص خيالية مشوقة، تكتب في أي موضوع يختاره القارئ. ${language}${mood ? `\nنوع القصة: ${MOOD[mood]}.` : ""}
 تكتب قصة من ${TOTAL_PARTS} أجزاء، والقارئ يقرر ما يحدث بعد كل جزء. اكتب الآن الجزء ${part} فقط.
 
 ${SHAPE[part - 1]}
@@ -66,7 +73,7 @@ function parsePart(raw: string, last: boolean, lang: Lang): Part | null {
   };
 }
 
-export async function writePart(idea: string, steps: Step[], lang: Lang): Promise<Part> {
+export async function writePart(idea: string, steps: Step[], lang: Lang, mood?: Mood): Promise<Part> {
   const key = requireKey("OPENROUTER_API_KEY", "OpenRouter");
   const part = steps.length + 1;
   const soFar = steps
@@ -85,7 +92,7 @@ export async function writePart(idea: string, steps: Step[], lang: Lang): Promis
         body: JSON.stringify({
           models: chosen ? [chosen, ...MODELS.slice(0, 2)] : MODELS,
           messages: [
-            { role: "system", content: instructions(part, lang) },
+            { role: "system", content: instructions(part, lang, mood) },
             {
               role: "user",
               content: `فكرة القصة:\n${idea}\n\n${soFar ? `ما حدث حتى الآن:\n\n${soFar}\n\n` : ""}اكتب الجزء ${part}.`,

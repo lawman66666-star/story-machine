@@ -4,14 +4,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { saveProgress } from "@/lib/progress";
 import { t, type Lang } from "@/lib/i18n";
-import { MAX_SPARK, MIN_SPARK } from "@/lib/stories";
+import { MAX_SPARK, MIN_SPARK, MOODS, type Mood } from "@/lib/stories";
 
 const MAX_SECONDS = 30;
 
-export function SparkForm({ lang, canListen }: { lang: Lang; canListen: boolean }) {
+export function SparkForm({ lang, canListen, canWrite }: { lang: Lang; canListen: boolean; canWrite: boolean }) {
   const text = t[lang];
   const router = useRouter();
   const [spark, setSpark] = useState("");
+  const [mood, setMood] = useState<Mood>();
   const [mic, setMic] = useState<"idle" | "recording" | "working">("idle");
   const [note, setNote] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
@@ -66,7 +67,7 @@ export function SparkForm({ lang, canListen }: { lang: Lang; canListen: boolean 
     e.preventDefault();
     const idea = spark.trim();
     if (idea.length < MIN_SPARK) return setNote(text.tooShort);
-    saveProgress(lang, { spark: idea, parts: [], picks: [] });
+    saveProgress(lang, { spark: idea, mood, parts: [], picks: [] });
     router.push(`/${lang}/own/read`);
   }
 
@@ -81,13 +82,18 @@ export function SparkForm({ lang, canListen }: { lang: Lang; canListen: boolean 
         onChange={(e) => setSpark(e.target.value)}
         placeholder={text.sparkHint}
       />
+      <div className="row moods" role="group" aria-label={text.moodLabel}>
+        {MOODS.map((m) => (
+          <button type="button" key={m} aria-pressed={mood === m} onClick={() => setMood(mood === m ? undefined : m)}>{text.moods[m]}</button>
+        ))}
+      </div>
       <div className="row">
         <button className="primary" disabled={mic !== "idle"}>{text.start}</button>
         <button type="button" className="plain" onClick={toggleMic} disabled={mic === "working"}>
           {text.mic[mic]}
         </button>
       </div>
-      <p className="note" role="status">{mic === "recording" ? text.micListening : note}</p>
+      <p className="note" role="status">{mic === "recording" ? text.micListening : note || (canWrite ? "" : text.storyKey)}</p>
     </form>
   );
 }

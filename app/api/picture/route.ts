@@ -2,7 +2,7 @@ import { callService, FriendlyError, readJson, readText, requireKey, route } fro
 
 export const maxDuration = 60;
 
-const STYLE = "Retro 1960s space travel poster illustration, flat shapes, bold limited colors, dramatic scale, no text, no letters.";
+const STYLE = "Retro 1960s travel poster illustration, flat shapes, bold limited colors, dramatic scale, no text, no letters.";
 
 export const POST = route(async (req) => {
   const account = requireKey("CLOUDFLARE_ACCOUNT_ID", "Cloudflare");

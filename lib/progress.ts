@@ -1,7 +1,7 @@
-import type { Part } from "./stories";
+import type { Mood, Part } from "./stories";
 
 // تقدم القارئ محفوظ في متصفحه فقط.
-export type Progress = { spark?: string; parts: Part[]; picks: string[] };
+export type Progress = { spark?: string; mood?: Mood; parts: Part[]; picks: string[] };
 
 const key = (id: string) => `story-machine:${id}`;
 

@@ -6,6 +6,8 @@ import { loadProgress, saveProgress, type Progress } from "@/lib/progress";
 import { TOTAL_PARTS, type Part } from "@/lib/stories";
 import { t, type Lang } from "@/lib/i18n";
 import type { Services } from "@/lib/server";
+import { useSpeech } from "@/lib/use-speech";
+import { Book } from "./Book";
 import { PosterArt } from "./PosterArt";
 
 type Voice = "idle" | "loading" | "playing" | "paused";
@@ -37,18 +39,23 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const clips = useRef<Record<number, string>>({});
   const viewRef = useRef(0);
-  const moved = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const [target, setTarget] = useState<{ page: number }>();
+  const { speaking, note: speechNote, speak, stop: stopSpeech } = useSpeech(lang);
 
-  const show = useCallback((index: number) => {
+  // صفحتان للمقدمة، ثم صفحتان لكل جزء: الرسم والنص.
+  const open = useCallback((index: number) => setTarget({ page: 3 + index * 2 }), []);
+
+  const onPage = useCallback((page: number) => {
+    const index = Math.max(0, Math.floor((page - 2) / 2));
+    stopSpeech();
+    if (index === viewRef.current) return;
     viewRef.current = index;
     audio.current?.pause();
     audio.current = null;
     setVoice("idle");
     setMediaNote("");
     setView(index);
-    moved.current = true;
-  }, []);
+  }, [stopSpeech]);
 
   // يطلب الجزء التالي بناء على كل ما سبق من قرارات.
   const write = useCallback(
@@ -59,18 +66,18 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
       setError("");
       try {
         const steps = current.parts.map((p, i) => ({ title: p.title, text: p.text, pick: picks[i] }));
-        const part: Part = await (await post(lang, "/api/story", { spark: current.spark, steps })).json();
+        const part: Part = await (await post(lang, "/api/story", { spark: current.spark, mood: current.mood, steps })).json();
         const next = { ...current, parts: [...current.parts, part], picks };
         saveProgress(lang, next);
         setProgress(next);
-        show(next.parts.length - 1);
+        open(next.parts.length - 1);
       } catch (e) {
         setError(e instanceof Error ? e.message : t[lang].failed);
       }
       busy.current = false;
       setWriting(false);
     },
-    [lang, show],
+    [lang, open],
   );
 
   useEffect(() => {
@@ -81,26 +88,20 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
     viewRef.current = last;
     setProgress(begin);
     setView(last);
-    if (!begin.parts.length && begin.spark) write(begin, []);
-  }, [lang, write]);
+    if (begin.parts.length) open(last);
+    else if (begin.spark) write(begin, []);
+  }, [lang, write, open]);
 
   useEffect(() => () => audio.current?.pause(), []);
 
-  // بعد الانتقال إلى جزء آخر، نأخذ القارئ إلى عنوانه.
-  useEffect(() => {
-    if (!moved.current) return;
-    moved.current = false;
-    heading.current?.focus();
-  }, [view, progress]);
-
   function restart() {
-    const begin: Progress = { spark: progress?.spark, parts: [], picks: [] };
+    const begin: Progress = { spark: progress?.spark, mood: progress?.mood, parts: [], picks: [] };
     clips.current = {};
     setPictures({});
     setError("");
     saveProgress(lang, begin);
     setProgress(begin);
-    show(0);
+    setTarget({ page: 0 });
     write(begin, []);
   }
 
@@ -108,7 +109,8 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
     if (voice === "playing") return audio.current?.pause();
     if (voice === "paused") return void audio.current?.play();
     setMediaNote("");
-    if (!services.voice) return setMediaNote(text.voiceKey);
+    // دون مفتاح ElevenLabs نستخدم صوت المتصفح المجاني.
+    if (!services.voice) return speaking ? stopSpeech() : speak("part", `${part.title}.\n${part.text}`);
     const index = view;
     const cache = clips.current; // المقاطع الجاهزة، كي لا يُستهلك الرصيد مرتين
     const stillHere = () => viewRef.current === index && clips.current === cache;
@@ -133,13 +135,12 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
     }
   }
 
-  async function draw(part: Part) {
+  async function draw(part: Part, index: number) {
     setMediaNote("");
     if (!services.picture) return setMediaNote(text.drawKey);
-    const index = view;
     setDrawing(true);
     try {
-      const res = await post(lang, "/api/picture", { scene: part.scene || `${part.title}, space adventure scene` });
+      const res = await post(lang, "/api/picture", { scene: part.scene || `${part.title}, storybook scene` });
       const url = URL.createObjectURL(await res.blob());
       setPictures((p) => ({ ...p, [index]: url }));
     } catch (e) {
@@ -148,119 +149,77 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
     setDrawing(false);
   }
 
-  if (!progress) {
-    return (
-      <main className="reader">
-        <p className="waiting">{text.opening}</p>
-      </main>
-    );
-  }
+  if (!progress) return <main className="desk"><p className="waiting">{text.opening}</p></main>;
 
-  const part = progress.parts[view];
-  const picked = progress.picks[view];
-  const isLatest = view === progress.parts.length - 1;
-
-  return (
-    <main className="reader">
-      <header className="reader-head">
-        <Link href={`/${lang}`} className="primary">{text.exit}</Link>
-        <p className="mission">{text.ownName}</p>
-      </header>
-
-      <nav aria-label={text.partsLabel}>
-        <ol className="route">
-          {text.parts.map((name, i) => {
-            const open = i < progress.parts.length;
-            return (
-              <li key={name} className={open ? "open" : ""}>
-                <button onClick={() => show(i)} disabled={!open || writing} aria-current={open && i === view ? "step" : undefined}>
-                  <b>{i + 1}</b>
-                  <span>{name}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-
-      {!part && !progress.spark && (
-        <div className="waiting">
-          <p>{text.tooShort}</p>
-          <Link href={`/${lang}/own`} className="primary">{text.newIdea}</Link>
-        </div>
-      )}
-
-      {part && (
-        <article className="sheet" key={view}>
-          <div className="scene">
-            {pictures[view] ? <img src={pictures[view]} alt={`${text.drawingOf} ${part.title}`} /> : <PosterArt id="custom" />}
-          </div>
-          <div className="page">
-            <h1 ref={heading} tabIndex={-1}>{part.title}</h1>
-            <div className="row tools">
-              <button className="plain" onClick={() => toggleVoice(part)} disabled={voice === "loading"}>
-                {text.voice[voice]}
-              </button>
-              <button className="plain" onClick={() => draw(part)} disabled={drawing}>
-                {drawing ? text.drawing : pictures[view] ? text.redraw : text.draw}
-              </button>
-            </div>
-            <p className="note" role="status">{mediaNote}</p>
-
-            <div className="text">
-              {part.text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}
-            </div>
-
-            {part.choices.length > 0 && (
-              <section className="choices" aria-label={text.choose}>
-                <h2>{picked ? text.chosen : text.choose}</h2>
-                {picked ? (
-                  <p className="picked">{picked}</p>
-                ) : (
-                  part.choices.map((c) => (
-                    <button key={c} onClick={() => write(progress, [...progress.picks, c])} disabled={writing}>{c}</button>
-                  ))
-                )}
-                {picked && !isLatest && (
-                  <button className="plain" onClick={() => show(view + 1)}>{text.next}</button>
-                )}
-              </section>
-            )}
-
-            {view === TOTAL_PARTS - 1 && (
-              <section className="end">
-                <h2>{text.ended}</h2>
-                <p>{text.endedNote}</p>
-                <div className="row">
-                  <button className="primary" onClick={restart} disabled={drawing}>{text.again}</button>
-                  <Link href={`/${lang}/own`} className="plain">{text.newIdea}</Link>
-                </div>
-              </section>
-            )}
-          </div>
-        </article>
-      )}
-
+  const { spark, parts, picks } = progress;
+  const status = (
+    <>
       <div role="status">
-        {writing && (
-          <p className="writing">
-            <i aria-hidden="true" />
-            {text.writing(progress.parts.length + 1, TOTAL_PARTS)}
-          </p>
-        )}
+        {writing && <p className="writing"><i aria-hidden="true" />{text.writing(parts.length + 1, TOTAL_PARTS)}</p>}
       </div>
       {error && (
         <div className="error" role="alert">
           <p>{error}</p>
-          {!part && progress.spark && (
-            <button className="plain" onClick={() => write(progress, [])}>{text.retry}</button>
-          )}
+          {!parts.length && spark && <button className="plain" onClick={() => write(progress, [])}>{text.retry}</button>}
         </div>
       )}
+    </>
+  );
 
-      {part && view < TOTAL_PARTS - 1 && progress.picks.length > 0 && (
-        <button className="restart" onClick={restart} disabled={writing || drawing}>{text.restart}</button>
-      )}
+  const pages = [
+    <div className="title-page" key="title">
+      <p>{text.yourIdea}</p>
+      <h2 className="idea">{spark ?? text.tooShort}</h2>
+      <Link href={`/${lang}#write`} className="plain">{text.newIdea}</Link>
+    </div>,
+    <div className="title-page" key="parts">
+      {parts.length ? (
+        <>
+          <h2>{text.partsLabel}</h2>
+          <ol>{parts.map((p, i) => <li key={i}><button className="link" onClick={() => open(i)}>{p.title}</button></li>)}</ol>
+          <button className="plain" onClick={restart} disabled={writing || drawing}>{text.restart}</button>
+        </>
+      ) : status}
+    </div>,
+    ...parts.flatMap((part, i) => [
+      <div className="scene" key={`${i}-scene`}>
+        {pictures[i] ? <img src={pictures[i]} alt={`${text.drawingOf} ${part.title}`} /> : <PosterArt id="tale" />}
+        <button className="listen" onClick={() => draw(part, i)} disabled={drawing}>
+          {drawing ? text.drawing : pictures[i] ? text.redraw : text.draw}
+        </button>
+      </div>,
+      <article key={`${i}-text`}>
+        <small>{text.parts[i]}</small>
+        <h2>{part.title}</h2>
+        <button className="listen" onClick={() => toggleVoice(part)} disabled={voice === "loading"}>
+          {speaking ? text.stopReading : text.voice[view === i ? voice : "idle"]}
+        </button>
+        <p className="note" role="status">{view === i ? mediaNote || speechNote : ""}</p>
+        <div className="text">{part.text.split(/\n\s*\n/).map((p, n) => <p key={n}>{p}</p>)}</div>
+
+        {part.choices.length > 0 && (
+          <section className="choices" aria-label={text.choose}>
+            <h3>{picks[i] ? text.chosen : text.choose}</h3>
+            {picks[i] ? <p className="picked">{picks[i]}</p> : part.choices.map((c) => (
+              <button key={c} onClick={() => write(progress, [...picks, c])} disabled={writing}>{c}</button>
+            ))}
+          </section>
+        )}
+        {i === TOTAL_PARTS - 1 && (
+          <section className="choices">
+            <h3>{text.ended}</h3>
+            <p>{text.endedNote}</p>
+            <button onClick={restart} disabled={drawing}>{text.again}</button>
+          </section>
+        )}
+        {i === parts.length - 1 && status}
+      </article>,
+    ]),
+  ];
+
+  return (
+    <main>
+      <Book lang={lang} cover={{ id: "tale", title: text.ownName, place: "" }} pages={pages} startOpen target={target} onPage={onPage} />
     </main>
   );
 }

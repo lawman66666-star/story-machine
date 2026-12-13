@@ -109,6 +109,20 @@ const art: Record<string, React.ReactNode> = {
       ))}
     </>
   ),
+  tale: (
+    <>
+      <rect width="300" height="400" fill="#1d2b53" />
+      {stars("#f3e9d2")}
+      <path d="M60 296 20 60Q150 10 280 60L240 296Z" fill="#31467c" />
+      <circle cx="150" cy="120" r="44" fill="#f6d365" />
+      <circle cx="168" cy="108" r="38" fill="#31467c" />
+      <path d="M70 214l10-22 10 22 22 10-22 10-10 22-10-22-22-10ZM214 190l7-16 7 16 16 7-16 7-7 16-7-16-16-7Z" fill="#f3e9d2" />
+      <path d="M0 400V346Q150 316 300 346V400Z" fill="#2f8f83" />
+      <path d="M30 300Q96 274 150 306Q204 274 270 300V356Q204 332 150 364Q96 332 30 356Z" fill="#c23d17" />
+      <path d="M40 290Q98 264 150 298V350Q98 320 40 344ZM260 290Q202 264 150 298V350Q202 320 260 344Z" fill="#fbf6e8" />
+      <path d="M58 300q40-12 76 8M58 316q40-12 76 8M242 300q-40-12-76 8M242 316q-40-12-76 8" stroke="#1d2b53" strokeWidth="4" strokeLinecap="round" fill="none" />
+    </>
+  ),
   custom: (
     <>
       <rect width="300" height="400" fill="#14213a" />

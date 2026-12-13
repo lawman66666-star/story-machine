@@ -1,39 +1,13 @@
-import Link from "next/link";
-import { PosterArt } from "@/components/PosterArt";
-import { t, toLang } from "@/lib/i18n";
+import { SpaceHome } from "@/components/SpaceHome";
+import { toLang } from "@/lib/i18n";
+import { services } from "@/lib/server";
 import { trueStories } from "@/lib/true-stories";
+
+export const dynamic = "force-dynamic"; // لقراءة المفاتيح المتوفرة عند كل زيارة
 
 export default async function Home({ params }: { params: Promise<{ lang: string }> }) {
   const lang = toLang((await params).lang);
-  const text = t[lang];
-  return (
-    <main className="home">
-      <header className="intro">
-        <div>
-          <h1>{text.homeTitle}</h1>
-          <p>{text.homeIntro}</p>
-        </div>
-        <Link href="/" className="plain">{text.changeLang}</Link>
-      </header>
-
-      <ul className="posters">
-        {trueStories.map((s) => (
-          <li key={s.id}>
-            <Link href={`/${lang}/story/${s.id}`} className={`poster ${s.id}`}>
-              <PosterArt id={s.id} />
-              <div>
-                <span>{s.place[lang]}</span>
-                <h2>{s.title[lang]}</h2>
-                <p>{s.hook[lang]}</p>
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
-
-      <p className="own-link">
-        <Link href={`/${lang}/own`}>{text.ownLink}</Link>
-      </p>
-    </main>
-  );
+  const { listen, story } = services();
+  const stories = trueStories.map((s) => ({ id: s.id, title: s.title[lang], place: s.place[lang], hook: s.hook[lang] }));
+  return <SpaceHome lang={lang} stories={stories} canListen={listen} canWrite={story} />;
 }

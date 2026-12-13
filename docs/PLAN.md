@@ -5,15 +5,16 @@
 |---|---|---|
 | Pages and server | Next.js (Node.js) | Screens, and routes that hide the keys |
 | Story | OpenRouter, free models | Writes parts as JSON |
-| Voice | ElevenLabs | Text to speech |
+| 3D scene | Three.js | Moon, story machine and five floating books on the home page |
+| Voice | Browser voice (free), or ElevenLabs with a key | Text to speech |
 | Microphone | Groq, Whisper | Speech to text |
 | Pictures | Cloudflare Workers AI, FLUX schnell | Draws a scene |
 
 ```
 app/(start)/  language screen
-app/[lang]/   five stories, story page, own story
+app/[lang]/   home (3D scene, five books, writing form), story book, own story book
 app/api/      routes that hide the keys (story, voice, listen, picture)
-components/   poster art, idea form, reader
+components/   3D scene, page-turning book, poster art, idea form, reader
 lib/          true stories, words in both languages, story engine, helpers
 ```
 
@@ -31,7 +32,11 @@ lib/          true stories, words in both languages, story engine, helpers
 - [ ] **3. Voice, microphone, drawing** (commit: "Add voice, speech input and pictures")
   - Built and tested with a simulator. Still needs real keys.
 - [x] **4. User review**, then public GitHub repository and Vercel (approved by the user on 2026-12-13)
+- [ ] **5. 3D home and page-turning books** (first design, waiting for the user's review)
+  - Try it: scroll the home page, open a book, turn pages with the arrows, write an idea.
 
 ## Decisions made
+- The layout follows the course sample (storytellings.app). Art, colors and text are our own.
+- AI writes stories on any subject, not only space, with an optional kind (funny, adventure, mystery, bedtime).
 - The repository and the site are public.
 - Each visitor can make about 30 AI requests an hour. The count is kept in server memory, so it is approximate.

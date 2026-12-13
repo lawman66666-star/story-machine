@@ -10,8 +10,8 @@ export default function Start() {
           اختر لغتك
           <span lang="en" dir="ltr">Choose your language</span>
         </h1>
-        <Link href="/ar">العربية</Link>
-        <Link href="/en" lang="en">English</Link>
+        <Link href="/ar" className="primary">العربية</Link>
+        <Link href="/en" lang="en" className="second">English</Link>
       </div>
     </main>
   );
