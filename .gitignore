@@ -1,0 +1,11 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+*.log
+# الملفات السرية: لا تُرفع أبدًا
+.env
+.env.*
+!.env.example
+.backup/
