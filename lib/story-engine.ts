@@ -53,6 +53,7 @@ ${language}`;
 }
 
 const hasArabic = (s: string) => /\p{Script=Arabic}/u.test(s);
+const hasLatin = (s: string) => /\p{Script=Latin}/u.test(s);
 
 function parsePart(raw: string, last: boolean, lang: Lang): Part | null {
   const start = raw.indexOf("{");
@@ -84,6 +85,9 @@ export async function writePart(idea: string, steps: Step[], lang: Lang, mood?: 
     .map((s, i) => `الجزء ${i + 1}: ${s.title}\n${s.text}\n\nقرار القارئ: ${s.pick}`)
     .join("\n\n---\n\n");
   const chosen = env("OPENROUTER_MODEL");
+  // قد يدس النموذج حروفًا لاتينية في كلمة عربية. نقبلها فقط إن كتبها القارئ في فكرته.
+  const arabicOnly = lang === "ar" && !hasLatin(idea);
+  let mixed: Part | null = null; // جزء سليم فيه حروف لاتينية، نعرضه إن لم ننل أفضل منه
 
   // النماذج المجانية تنشغل أو تخطئ أحيانًا في شكل الرد، لذلك نحاول مرة ثانية بمجموعة أخرى.
   for (const [attempt, models] of MODELS.entries()) {
@@ -111,6 +115,7 @@ export async function writePart(idea: string, steps: Step[], lang: Lang, mood?: 
       90,
     );
     const res = await call.catch((e: unknown) => {
+      if (mixed) return null;
       const busy = e instanceof FriendlyError && (e.status === 429 || e.status === 504);
       if (busy && attempt < MODELS.length - 1) return null;
       throw e;
@@ -118,9 +123,11 @@ export async function writePart(idea: string, steps: Step[], lang: Lang, mood?: 
     if (!res) continue;
     const data = await res.json().catch(() => null);
     const result = parsePart(String(data?.choices?.[0]?.message?.content ?? ""), part === TOTAL_PARTS, lang);
-    if (result) return result;
-    console.error("[story] رد غير صالح من النموذج", data?.model, data?.error?.message ?? "");
+    if (result && !(arabicOnly && hasLatin([result.title, result.text, ...result.choices].join(" ")))) return result;
+    mixed ??= result;
+    console.error(result ? "[story] حروف لاتينية في نص عربي" : "[story] رد غير صالح من النموذج", data?.model, data?.error?.message ?? "");
   }
+  if (mixed) return mixed;
   throw new FriendlyError(
     "لم يكتب الذكاء الاصطناعي الجزء بشكل صحيح هذه المرة. حاول مرة أخرى.",
     "The AI did not write this part correctly this time. Please try again.",

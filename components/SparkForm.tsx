@@ -29,7 +29,6 @@ export function SparkForm({ lang, canListen, canWrite }: { lang: Lang; canListen
   async function toggleMic() {
     if (mic === "recording") return recorder.current?.stop();
     setNote("");
-    if (!canListen) return setNote(text.micKey);
 
     let stream: MediaStream;
     try {
@@ -89,9 +88,11 @@ export function SparkForm({ lang, canListen, canWrite }: { lang: Lang; canListen
       </div>
       <div className="row">
         <button className="primary" disabled={mic !== "idle"}>{text.start}</button>
-        <button type="button" className="plain" onClick={toggleMic} disabled={mic === "working"}>
-          {text.mic[mic]}
-        </button>
+        {canListen && (
+          <button type="button" className="plain" onClick={toggleMic} disabled={mic === "working"}>
+            {text.mic[mic]}
+          </button>
+        )}
       </div>
       <p className="note" role="status">{mic === "recording" ? text.micListening : note || (canWrite ? "" : text.storyKey)}</p>
     </form>

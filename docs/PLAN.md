@@ -12,7 +12,7 @@
 | Pictures | Cloudflare Workers AI, FLUX schnell | Draws a scene |
 
 ```
-app/(start)/  language screen
+app/(start)/  language screen, and /app (how to install the site as an app)
 app/[lang]/   home (3D scene, five books, writing form), story book, own story book
 app/api/      routes that hide the keys (story, voice, listen, picture)
 components/   3D scene, page-turning book, poster art, idea form, reader
@@ -28,10 +28,10 @@ lib/          true stories, words in both languages, story engine, helpers
 ## Milestones
 - [x] **1. Languages and five true stories** (commit: "Add five true space stories in Arabic and English")
   - Try it: choose a language, open each story, tap the video, tap Exit.
-- [ ] **2. Own story with AI** (commit: "Add AI story writer")
-  - Built and tested with a simulator. Still needs a test with a real OpenRouter key: three ideas give three different stories.
+- [x] **2. Own story with AI** (commit: "Add AI story writer")
+  - Tested on the live site with a real OpenRouter key, in Arabic and English.
 - [ ] **3. Voice, microphone, drawing** (commit: "Add voice, speech input and pictures")
-  - Built and tested with a simulator. Still needs real keys.
+  - Built and tested with a simulator. The microphone and drawing buttons stay hidden until their keys are added.
 - [x] **4. User review**, then public GitHub repository and Vercel (approved by the user on 2026-12-13)
 - [ ] **5. 3D home and page-turning books** (first design, waiting for the user's review)
   - Try it: scroll the home page, open a book, turn pages with the arrows, write an idea.

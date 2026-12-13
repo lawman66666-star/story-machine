@@ -50,6 +50,11 @@ ul, ol { list-style: none; padding: 0; }
 .start div { display: grid; align-content: center; gap: 1.1rem; max-width: 26rem; margin: auto; padding: 2rem 1.25rem; width: 100%; }
 .start h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); margin-bottom: 1rem; }
 .start h1 span { display: block; font-size: .55em; text-align: start; }
+
+.start button { padding: .9rem 1.25rem; font-size: 1.4rem; }
+.ways { display: grid; gap: 1rem; }
+.ways h2 { font-size: 1.35rem; }
+.ways [lang="en"] { font-size: .92rem; text-align: left; }
 .start a { padding: .9rem 1.25rem; font-size: 1.4rem; text-align: center; }
 
 /* الصفحة الرئيسية: مشهد ثابت تمر فوقه ثلاث محطات */

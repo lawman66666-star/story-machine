@@ -88,7 +88,6 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
 
   async function draw(part: Part, index: number) {
     setMediaNote("");
-    if (!services.picture) return setMediaNote(text.drawKey);
     setDrawing(true);
     try {
       const res = await post(lang, "/api/picture", { scene: part.scene || `${part.title}, storybook scene` });
@@ -135,9 +134,11 @@ export function Reader({ lang, services }: { lang: Lang; services: Services }) {
     ...parts.flatMap((part, i) => [
       <div className="scene" key={`${i}-scene`}>
         {pictures[i] ? <img src={pictures[i]} alt={`${text.drawingOf} ${part.title}`} /> : <PosterArt id="tale" />}
-        <button className="listen" onClick={() => draw(part, i)} disabled={drawing}>
-          {drawing ? text.drawing : pictures[i] ? text.redraw : text.draw}
-        </button>
+        {services.picture && (
+          <button className="listen" onClick={() => draw(part, i)} disabled={drawing}>
+            {drawing ? text.drawing : pictures[i] ? text.redraw : text.draw}
+          </button>
+        )}
       </div>,
       <article key={`${i}-text`}>
         <small>{text.parts[i]}</small>
