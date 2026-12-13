@@ -4,8 +4,12 @@ import { TOTAL_PARTS, type Mood, type Part } from "./stories";
 
 export type Step = { title: string; text: string; pick: string };
 
-// نماذج مجانية بالترتيب: إن انشغل الأول انتقل OpenRouter إلى التالي.
-const MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "openrouter/free"];
+// نماذج مجانية كبيرة: مجموعة لكل محاولة، وإن انشغل نموذج انتقل OpenRouter إلى التالي في مجموعته.
+// لا نستخدم openrouter/free لأنه قد يختار نموذجًا صغيرًا لا يحسن الكتابة.
+const MODELS = [
+  ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"],
+  ["nvidia/nemotron-3-ultra-550b-a55b:free", "meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free"],
+];
 
 const SHAPE = [
   "الجزء 1، الانطلاق: عرّف البطل والمكان بسرعة، ثم أدخل حدثًا غريبًا يفتح اللغز.",
@@ -81,16 +85,16 @@ export async function writePart(idea: string, steps: Step[], lang: Lang, mood?: 
     .join("\n\n---\n\n");
   const chosen = env("OPENROUTER_MODEL");
 
-  // النماذج المجانية تخطئ أحيانًا في شكل الرد، لذلك نعيد المحاولة مرة واحدة.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await callService(
+  // النماذج المجانية تنشغل أو تخطئ أحيانًا في شكل الرد، لذلك نحاول مرة ثانية بمجموعة أخرى.
+  for (const [attempt, models] of MODELS.entries()) {
+    const call = callService(
       "OpenRouter",
       "https://openrouter.ai/api/v1/chat/completions",
       {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          models: chosen ? [chosen, ...MODELS.slice(0, 2)] : MODELS,
+          models: chosen ? [chosen, ...models.slice(0, 2)] : models,
           messages: [
             { role: "system", content: instructions(part, lang, mood) },
             {
@@ -106,6 +110,12 @@ export async function writePart(idea: string, steps: Step[], lang: Lang, mood?: 
       },
       90,
     );
+    const res = await call.catch((e: unknown) => {
+      const busy = e instanceof FriendlyError && (e.status === 429 || e.status === 504);
+      if (busy && attempt < MODELS.length - 1) return null;
+      throw e;
+    });
+    if (!res) continue;
     const data = await res.json().catch(() => null);
     const result = parsePart(String(data?.choices?.[0]?.message?.content ?? ""), part === TOTAL_PARTS, lang);
     if (result) return result;
