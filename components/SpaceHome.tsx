@@ -56,6 +56,7 @@ export function SpaceHome({ lang, stories, canListen, canWrite }: { lang: Lang; 
   const [stop, setStop] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const art = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLElement>(null);
   const links = useRef<HTMLAnchorElement[]>([]);
   const sections = useRef<HTMLElement[]>([]);
   const scene = useRef<SpaceScene | null>(null);
@@ -88,6 +89,7 @@ export function SpaceHome({ lang, stories, canListen, canWrite }: { lang: Lang; 
           canvas: canvas.current!,
           covers,
           links: links.current,
+          header: header.current!,
           rtl: lang === "ar",
           still: matchMedia("(prefers-reduced-motion: reduce)").matches,
         });
@@ -149,7 +151,7 @@ export function SpaceHome({ lang, stories, canListen, canWrite }: { lang: Lang; 
         </section>
 
         <section id="stories" className="stop shelf" ref={section(1)}>
-          <header>
+          <header ref={header}>
             <h2>{text.homeTitle}</h2>
             <p>{text.homeIntro}</p>
             {has3d && <button className="link" onClick={() => setList(!list)}>{list ? text.asBooks : text.asList}</button>}

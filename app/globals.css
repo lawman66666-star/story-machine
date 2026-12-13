@@ -219,6 +219,17 @@ figcaption { font-size: .88rem; line-height: 1.55; color: var(--soft); }
   .dock-link[href="#stories"] { display: none; }
   .posters { grid-template-columns: 1fr; }
 }
+/* جوال قصير: العنوان مكتوب على الغلاف، فنخفي الاسم تحته ويبقى لقارئ الشاشة */
+@media (max-width: 40rem) and (max-height: 37rem) {
+  .books span { opacity: 0; }
+}
+@media (max-width: 23rem) {
+  .dock { gap: .5rem; padding-inline: .7rem .4rem; font-size: .8rem; }
+  .dock .primary { padding: .3rem .55rem; }
+  .brand { font-size: 1rem; }
+  .shelf header h2 { font-size: 1.75rem; }
+  .shelf header p { font-size: .9rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .poster, .book, .more-page a { transition: none; }

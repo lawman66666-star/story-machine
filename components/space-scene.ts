@@ -8,6 +8,8 @@ type Options = {
   covers: { art: HTMLCanvasElement; color: string }[];
   /** روابط HTML التي توضع فوق الكتب، ليعمل النقر ولوحة المفاتيح وقارئ الشاشة */
   links: HTMLElement[];
+  /** عنوان قسم الكتب، لتبدأ الكتب من تحته على الجوال */
+  header: HTMLElement;
   rtl: boolean;
   still: boolean;
 };
@@ -43,7 +45,7 @@ function groundHeight(x: number, z: number) {
   return y;
 }
 
-export function createSpaceScene({ canvas, covers, links, rtl, still }: Options): SpaceScene {
+export function createSpaceScene({ canvas, covers, links, header, rtl, still }: Options): SpaceScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -216,8 +218,15 @@ export function createSpaceScene({ canvas, covers, links, rtl, still }: Options)
 
     const rows = narrow ? [[-1.15, 3.1], [1.15, 3.1], [-1.15, 0], [1.15, 0], [0, -3.1]] : [-2, -1, 0, 1, 2].map((n) => [n * 2.25, -Math.abs(n) * 0.16]);
     books.forEach(({ home }, i) => home.set(side * rows[i][0], (narrow ? 5.6 : 3) + rows[i][1], narrow ? 0 : -0.3 + Math.abs(rows[i][0]) * 0.12));
-    const booksH = narrow ? Math.max(14, 4.8 / camera.aspect) : Math.max(6.8, 12.4 / camera.aspect);
-    place(1, booksH, side * 18, narrow ? 7.4 : 3 + booksH * 0.07, 0, 0.3);
+    if (narrow) {
+      // ثلاثة صفوف ارتفاعها 8.4 وحدة، في المساحة بين العنوان وأسفل الشاشة
+      const top = header.offsetTop + header.offsetHeight + 22;
+      const unit = Math.min(Math.max(height - (width > 640 ? 105 : 56) - top, 200) / 8.4, width / 4.9);
+      place(1, height / unit, side * 18, 9.7 - (height / 2 - top) / unit, 0, 0);
+    } else {
+      const booksH = Math.max(6.8, 12.4 / camera.aspect);
+      place(1, booksH, side * 18, 3 + booksH * 0.07, 0, 0.3);
+    }
 
     const writeH = narrow ? 13 : 7.6;
     if (narrow) place(2, writeH, 0, 4.2 - writeH * 0.36, side * 2, 2.5);
@@ -293,12 +302,14 @@ export function createSpaceScene({ canvas, covers, links, rtl, still }: Options)
   layout();
   const watcher = new ResizeObserver(layout);
   watcher.observe(canvas);
+  watcher.observe(header);
   renderer.setAnimationLoop(frame);
 
   return {
     setStop(next, jump) {
-      target = next;
-      if (jump) stop = next;
+      if (!Number.isFinite(next)) return; // الصفحة لم تأخذ مقاسها بعد
+      target = THREE.MathUtils.clamp(next, 0, 2); // السحب فوق أعلى الصفحة يعطي قيمة سالبة
+      if (jump) stop = target;
     },
     setHover: (index) => void (hover = index),
     setBooksVisible: (visible) => void (shelf.visible = visible),
